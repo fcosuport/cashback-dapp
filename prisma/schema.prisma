@@ -1,0 +1,67 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Empresa {
+  id            String   @id @default(cuid())
+  razaoSocial   String   @map("razao_social")
+  nomeFantasia  String   @map("nome_fantasia")
+  cnpj          String   @unique
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relacionamento
+  clientes      Cliente[]
+  vendas        Venda[]
+
+
+  @@map("empresas")
+}
+
+model Cliente {
+  id        String    @id @default(cuid())
+  nome      String?
+  celular         String
+  saldoCashback   Decimal   @default(0) @map("saldo_cashback") @db.Decimal(10, 2)
+  empresaCnpj     String    @map("empresa_cnpj")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  // Relacionamento usando CNPJ
+  empresa         Empresa   @relation(fields: [empresaCnpj], references: [cnpj], onDelete: Cascade)
+  vendas          Venda[]
+
+  // Constraint: mesmo celular pode existir, mas não na mesma empresa
+  @@unique([celular, empresaCnpj])
+
+  @@map("clientes")
+}
+
+model Venda {
+  id              String    @id @default(cuid())
+  numeroVenda     String    @map("numero_venda")
+  dataVenda       DateTime  @default(now()) @map("data_venda")
+  valorVenda      Decimal   @map("valor_venda") @db.Decimal(10, 2)
+  valorCashback   Decimal   @map("valor_cashback") @db.Decimal(10, 2)
+  cashbackUsado   Decimal   @default(0) @map("cashback_usado") @db.Decimal(10, 2)
+  clienteCelular  String    @map("cliente_celular")
+  empresaCnpj     String    @map("empresa_cnpj")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  // Relacionamentos
+  cliente         Cliente   @relation(fields: [clienteCelular, empresaCnpj], references: [celular, empresaCnpj], onDelete: Cascade)
+  empresa         Empresa   @relation(fields: [empresaCnpj], references: [cnpj], onDelete: Cascade)
+
+  // Constraint: número da venda único por empresa
+  @@unique([numeroVenda, empresaCnpj])
+  @@map("vendas")
+}
